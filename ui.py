@@ -14,6 +14,18 @@ from state import (
     DEFAULT_PORTS, MODE_BOUNCE, MODE_MANUAL, MODE_MOTION, MODE_ORBIT, PROTO_FREED, PROTO_OPENTRACKIO, AppState,
 )
 
+# MotionJoy brand palette
+BG = "#1c1c30"
+PANEL = "#171735"
+DARKEST = "#030306"
+PINK = "#FF6091"
+BLUE = "#4d65ff"
+TEXT = "#ffffff"
+TEXT_SOFT = "#ededf7"
+TEXT_MUTED = "#c7c7e0"
+MUTED_DISABLED = "#8a8aa0"
+ERROR_RED = "#ff4848"
+
 APP_TITLE = "MotionJoy Tracking Generator"
 PROTOCOL_LABELS = {PROTO_OPENTRACKIO: "OpenTrackIO", PROTO_FREED: "FreeD"}
 PROTOCOL_BLURBS = {
@@ -64,6 +76,8 @@ OPTICS_FIELDS = [
 class App(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
+        self.configure(bg=BG)
+        self._apply_brand_style()
         self.title(APP_TITLE)
         self.state_ = AppState()
         self.sender: SenderThread | None = None
@@ -81,6 +95,54 @@ class App(tk.Tk):
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self._show_landing()
         self.after(33, self._refresh_ui)
+
+    def _apply_brand_style(self) -> None:
+        style = ttk.Style(self)
+        style.theme_use("clam")
+        style.configure(".", background=BG, foreground=TEXT_SOFT)
+        style.configure("TFrame", background=BG)
+        style.configure("TLabel", foreground=TEXT_SOFT, background=BG)
+        style.configure("Status.TLabel", foreground=TEXT_SOFT, background=DARKEST)
+        style.configure("TLabelframe", background=PANEL, bordercolor=BLUE,
+                        lightcolor=PANEL, darkcolor=PANEL, foreground=TEXT_MUTED)
+        style.configure("TLabelframe.Label", foreground=TEXT_MUTED, background=PANEL)
+
+        style.configure("TButton", background=PINK, foreground=TEXT, borderwidth=0,
+                        focuscolor=BLUE, padding=(10, 4))
+        style.map("TButton",
+                  background=[("disabled", "#3a3a55"), ("pressed", "#d94f78"), ("active", "#ff7ba6")],
+                  foreground=[("disabled", MUTED_DISABLED), ("active", TEXT)])
+
+        style.configure("TEntry", fieldbackground=DARKEST, foreground=TEXT, insertcolor=TEXT,
+                        selectbackground=BLUE, selectforeground=TEXT, bordercolor=BLUE)
+        style.map("TEntry",
+                  fieldbackground=[("disabled", PANEL)],
+                  foreground=[("disabled", MUTED_DISABLED)])
+
+        style.configure("TCombobox", fieldbackground=DARKEST, foreground=TEXT, background=PANEL,
+                        arrowcolor=TEXT_MUTED, selectbackground=BLUE, selectforeground=TEXT,
+                        insertcolor=TEXT, bordercolor=BLUE)
+        style.map("TCombobox",
+                  fieldbackground=[("readonly", DARKEST), ("disabled", PANEL)],
+                  foreground=[("readonly", TEXT), ("disabled", MUTED_DISABLED)],
+                  selectbackground=[("readonly", DARKEST)],
+                  selectforeground=[("readonly", TEXT)],
+                  arrowcolor=[("disabled", MUTED_DISABLED)])
+        # Combobox drop-down list (plain tk Listbox)
+        self.option_add("*TCombobox*Listbox.background", DARKEST)
+        self.option_add("*TCombobox*Listbox.foreground", TEXT)
+        self.option_add("*TCombobox*Listbox.selectBackground", BLUE)
+        self.option_add("*TCombobox*Listbox.selectForeground", TEXT)
+
+        for name in ("TCheckbutton", "TRadiobutton"):
+            style.configure(name, background=BG, foreground=TEXT_SOFT,
+                            indicatorcolor=DARKEST, selectcolor=DARKEST)
+            style.map(name,
+                      background=[("active", BG)],
+                      foreground=[("active", TEXT), ("disabled", MUTED_DISABLED)],
+                      indicatorcolor=[("selected", PINK), ("active", DARKEST)])
+
+        style.configure("TScale", background=BG, troughcolor=PANEL)
 
     # ---- landing page -------------------------------------------------
 
@@ -193,7 +255,7 @@ class App(tk.Tk):
         self.start_button = ttk.Button(frame, text="Start", command=self._on_toggle_start)
         self.start_button.grid(row=0, column=col, padx=12)
 
-        self.error_label = ttk.Label(frame, text="", foreground="red")
+        self.error_label = ttk.Label(frame, text="", foreground=ERROR_RED)
         self.error_label.grid(row=0, column=col + 1, padx=4)
 
     def _build_mode_row(self) -> None:
@@ -273,7 +335,8 @@ class App(tk.Tk):
 
     def _build_status_row(self) -> None:
         self.status_var = tk.StringVar(value="Stopped.")
-        ttk.Label(self._container, textvariable=self.status_var, anchor="w").pack(fill="x", padx=6, pady=4)
+        ttk.Label(self._container, textvariable=self.status_var, anchor="w",
+                  style="Status.TLabel", padding=(6, 4)).pack(fill="x", padx=6, pady=4)
 
     def _seed_defaults(self) -> None:
         for _, fields in BOUNCEABLE_GROUPS:
