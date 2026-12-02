@@ -97,7 +97,17 @@ while True:
 
 ## Downloads
 
-Tagged releases (`v*`) publish Windows (`.exe`), macOS (Apple Silicon `.zip`) and Linux (x86_64) builds on the GitHub Releases page. The macOS app is unsigned: right-click > Open the first time. On Linux, `chmod +x` the file and run it (Tk is bundled).
+The app is free to use and open source (MIT). The Windows build is published
+as a GitHub Release asset, `MotionJoyTrackingGenerator-v1.0.0-win64.zip`, on
+the [Releases page](https://github.com/MotionJoy-Apps/MotionJoyTrackingGenerator/releases).
+Unzip it and run `MotionJoyTrackingGenerator.exe`.
+
+## Building
+
+On Windows, run `build_windows.bat`. It creates `.build_venv`, installs
+`psutil`, `pyinstaller` and `pillow`, builds
+`MotionJoyTrackingGenerator.spec` into `dist/MotionJoyTrackingGenerator`, and
+zips it as `MotionJoyTrackingGenerator-v1.0.0-win64.zip`.
 
 ## Tests
 

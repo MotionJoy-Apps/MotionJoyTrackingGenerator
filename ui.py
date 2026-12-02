@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import sys
 import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import ttk
@@ -37,7 +39,33 @@ SELECTION = "#33334d"
 UI_FONT = "Segoe UI"
 MONO_FONT = "Cascadia Mono"   # falls back to Consolas in App.__init__
 CONTENT_WIDTH = 720
-GAP = 16
+# 4px spacing grid
+S1, S2, S3, S4, S6 = 4, 8, 12, 16, 24
+GAP = S4
+RADIUS = 6
+LOGO_WIDTH = 220
+
+# Keep PhotoImage references alive (Tk drops images that get garbage collected).
+_IMAGES: dict[str, tk.PhotoImage] = {}
+
+
+def asset_path(*parts: str) -> str:
+    """Resolve a bundled asset for normal runs and PyInstaller (onedir/onefile)."""
+    base = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(base, *parts)
+
+
+def load_image(name: str, key: str, target_width: int | None = None) -> tk.PhotoImage | None:
+    """Load assets/<name>, optionally scaled down to ~target_width. None if unavailable."""
+    try:
+        img = tk.PhotoImage(file=asset_path("assets", name))
+        if target_width and img.width() > target_width:
+            factor = max(1, round(img.width() / target_width))
+            img = img.subsample(factor, factor)
+        _IMAGES[key] = img
+        return img
+    except Exception:
+        return None
 
 
 def _font(size: int = 10, weight: str = "normal", mono: bool = False) -> tuple:
@@ -107,7 +135,7 @@ def make_entry(parent: tk.Misc, var: tk.StringVar, width: int) -> tk.Entry:
     """Flat dark entry with a 1px border that turns pink on focus."""
     return tk.Entry(
         parent, textvariable=var, width=width, font=_font(10, mono=True),
-        bg=FIELD, fg=TEXT, insertbackground=TEXT, relief="flat", bd=4,
+        bg=FIELD, fg=TEXT, insertbackground=TEXT, relief="flat", bd=S2 // 2 + 1,
         disabledbackground=FIELD_DISABLED, disabledforeground=TEXT_MUTED,
         selectbackground=SELECTION, selectforeground=TEXT,
         highlightthickness=1, highlightbackground=BORDER, highlightcolor=PINK,
@@ -126,9 +154,9 @@ class Card(tk.Frame):
         super().__init__(parent, bg=SURFACE, highlightthickness=1,
                          highlightbackground=BORDER, highlightcolor=BORDER)
         tk.Label(self, text=title.upper(), bg=SURFACE, fg=TEXT_MUTED,
-                 font=_font(9, "bold"), anchor="w").pack(fill="x", padx=20, pady=(16, 0))
+                 font=_font(9, "bold"), anchor="w").pack(fill="x", padx=S4, pady=(S4, 0))
         self.body = tk.Frame(self, bg=SURFACE)
-        self.body.pack(fill="both", expand=True, padx=20, pady=(10, 18))
+        self.body.pack(fill="both", expand=True, padx=S4, pady=(S3, S4))
 
 
 class RoundedButton(tk.Canvas):
@@ -136,7 +164,7 @@ class RoundedButton(tk.Canvas):
 
     def __init__(self, parent: tk.Misc, text: str, command: Callable[[], None], *,
                  variant: str = "primary", width: int | None = None, height: int = 36,
-                 radius: int = 6) -> None:
+                 radius: int = RADIUS) -> None:
         font = tkfont.Font(family=UI_FONT, size=10, weight="bold")
         self._bw = width or font.measure(text) + 40
         self._bh = height
@@ -220,13 +248,13 @@ class FlatSlider(tk.Canvas):
     """Thin flat trough with a small pink round thumb; drag with the mouse."""
 
     def __init__(self, parent: tk.Misc, command: Callable[[str], None], *,
-                 from_: float = 0.0, to: float = 100.0, width: int = 140, height: int = 22) -> None:
+                 from_: float = 0.0, to: float = 100.0, width: int = 140, height: int = 28) -> None:
         super().__init__(parent, width=width, height=height, bg=parent.cget("bg"),
                          highlightthickness=0, bd=0, cursor="hand2")
         self._command = command
         self._from, self._to = from_, to
         self._bw, self._bh = width, height
-        self._pad = 8
+        self._pad = 10
         self._value = from_
         self.bind("<ButtonPress-1>", self._on_drag)
         self.bind("<B1-Motion>", self._on_drag)
@@ -252,13 +280,13 @@ class FlatSlider(tk.Canvas):
         frac = (self._value - self._from) / ((self._to - self._from) or 1.0)
         x = self._pad + frac * span
         self.create_line(self._pad, cy, self._bw - self._pad, cy, fill=BORDER, width=3, capstyle="round")
-        self.create_oval(x - 6, cy - 6, x + 6, cy + 6, fill=PINK, outline=PINK)
+        self.create_oval(x - 8, cy - 8, x + 8, cy + 8, fill=PINK, outline=PINK)
 
 
 class ProtocolCard(tk.Canvas):
     """Selectable protocol card for the landing page; click toggles ``variable``."""
 
-    WIDTH, HEIGHT = 300, 128
+    WIDTH, HEIGHT = 296, 120
 
     def __init__(self, parent: tk.Misc, title: str, blurb: str, variable: tk.BooleanVar,
                  command: Callable[[], None]) -> None:
@@ -288,10 +316,10 @@ class ProtocolCard(tk.Canvas):
         border = BORDER_HI if (selected or self._hover) else BORDER
         fill = SURFACE_HOVER if self._hover else SURFACE
         self.create_rectangle(0.5, 0.5, self.WIDTH - 1.5, self.HEIGHT - 1.5, fill=fill, outline=border)
-        self.create_text(20, 22, text=self._title, anchor="nw", fill=TEXT, font=_font(13, "bold"))
-        self.create_text(20, 58, text=self._blurb, anchor="nw", fill=TEXT_SECONDARY,
+        self.create_text(S4 + 4, S4 + 4, text=self._title, anchor="nw", fill=TEXT, font=_font(13, "bold"))
+        self.create_text(S4 + 4, 56, text=self._blurb, anchor="nw", fill=TEXT_SECONDARY,
                          font=_font(10), justify="left")
-        cx, cy = self.WIDTH - 26, 32
+        cx, cy = self.WIDTH - 28, 32
         if selected:
             self.create_oval(cx - 8, cy - 8, cx + 8, cy + 8, outline=PINK, width=1.5)
             self.create_oval(cx - 4, cy - 4, cx + 4, cy + 4, fill=PINK, outline=PINK)
@@ -308,6 +336,12 @@ class App(tk.Tk):
         self.configure(bg=BG)
         self._apply_brand_style()
         self.title(APP_TITLE)
+        try:
+            icon = load_image("icon.png", "icon")
+            if icon is not None:
+                self.iconphoto(True, icon)
+        except Exception:
+            pass
         self.state_ = AppState()
         self.sender: SenderThread | None = None
         self.sources: dict[str, object] = {}
@@ -373,10 +407,14 @@ class App(tk.Tk):
         self.minsize(560, 420)
         self.geometry("")
         frame = tk.Frame(self._container, bg=BG)
-        frame.pack(expand=True, padx=40, pady=40)
-        tk.Label(frame, text=APP_TITLE, bg=BG, fg=TEXT, font=_font(20, "bold")).pack(anchor="w")
+        frame.pack(expand=True, padx=S6 + S4, pady=S6 + S4)
+        logo = load_image("logo.png", "logo", LOGO_WIDTH)
+        if logo is not None:
+            tk.Label(frame, image=logo, bg=BG, bd=0).pack(pady=(0, S4))
+        else:
+            tk.Label(frame, text=APP_TITLE, bg=BG, fg=TEXT, font=_font(20, "bold")).pack(pady=(0, S4))
         tk.Label(frame, text="Choose what to generate (select one or both)", bg=BG,
-                 fg=TEXT_SECONDARY, font=_font(10)).pack(anchor="w", pady=(4, 24))
+                 fg=TEXT_SECONDARY, font=_font(10)).pack(pady=(0, S6))
 
         cards = tk.Frame(frame, bg=BG)
         cards.pack()
@@ -384,10 +422,10 @@ class App(tk.Tk):
             ProtocolCard(
                 cards, PROTOCOL_LABELS[proto], PROTOCOL_BLURBS[proto], self._proto_vars[proto],
                 self._update_continue_state,
-            ).grid(row=0, column=col, padx=GAP // 2)
+            ).grid(row=0, column=col, padx=S2)
 
-        self.continue_button = RoundedButton(frame, "Continue", self._on_continue, width=140)
-        self.continue_button.pack(anchor="e", pady=(24, 0), padx=GAP // 2)
+        self.continue_button = RoundedButton(frame, "Continue", self._on_continue, width=160, height=40)
+        self.continue_button.pack(pady=(S6, 0))
         self._update_continue_state()
 
     def _update_continue_state(self) -> None:
@@ -423,7 +461,7 @@ class App(tk.Tk):
     def _build_scaffold(self) -> None:
         """Fixed header (top) + fixed status strip (bottom) around a scrolling body."""
         header_holder = tk.Frame(self._container, bg=BG)
-        header_holder.pack(fill="x", pady=(20, 12))
+        header_holder.pack(fill="x", pady=(S4, S3))
         self._header = centered_column(header_holder)
         self._status_holder = tk.Frame(self._container, bg=BG)
         self._status_holder.pack(side="bottom", fill="x")
@@ -448,9 +486,9 @@ class App(tk.Tk):
     def _labeled(parent: tk.Misc, text: str, make: Callable[[tk.Misc], tk.Widget]) -> tk.Widget:
         """Muted caption above a control; packed left-to-right inside ``parent``."""
         cell = tk.Frame(parent, bg=SURFACE)
-        cell.pack(side="left", padx=(0, GAP), anchor="n")
+        cell.pack(side="left", padx=(0, S4), anchor="n")
         tk.Label(cell, text=text, bg=SURFACE, fg=TEXT_SECONDARY, font=_font(10),
-                 anchor="w").pack(fill="x", pady=(0, 4))
+                 anchor="w").pack(fill="x", pady=(0, S1))
         widget = make(cell)
         widget.pack(anchor="w")
         return widget
@@ -462,10 +500,10 @@ class App(tk.Tk):
 
         RoundedButton(header, "← Back", self._show_landing, variant="ghost", width=84).grid(row=0, column=0)
         tk.Label(header, text=APP_TITLE, bg=BG, fg=TEXT, font=_font(12, "bold")).grid(
-            row=0, column=1, padx=16, sticky="w")
+            row=0, column=1, padx=S4, sticky="w")
         self.error_label = tk.Label(header, text="", bg=BG, fg=ERROR_RED, font=_font(10), anchor="e",
                                     justify="right", wraplength=280)
-        self.error_label.grid(row=0, column=2, padx=(0, 12))
+        self.error_label.grid(row=0, column=2, padx=(0, S3))
         self.start_button = RoundedButton(header, "Start", self._on_toggle_start, width=96)
         self.start_button.grid(row=0, column=3)
 
@@ -516,13 +554,13 @@ class App(tk.Tk):
                 seg, text=text, value=value, variable=self.mode_var, command=self._on_mode_change,
                 indicatoron=False, bd=0, relief="flat", overrelief="flat", offrelief="flat",
                 bg=FIELD, fg=TEXT, selectcolor=SELECTION, activebackground=BORDER, activeforeground=TEXT,
-                highlightthickness=0, font=_font(10), padx=18, pady=7, cursor="hand2",
+                highlightthickness=0, font=_font(10), padx=S4 + S2, pady=S2, cursor="hand2",
             ).pack(side="left")
         self._build_motion_row()
 
     def _build_motion_row(self) -> None:
         frame = tk.Frame(self._mode_card.body, bg=SURFACE)
-        frame.pack(fill="x", pady=(16, 0))
+        frame.pack(fill="x", pady=(S4, 0))
         self.motion_kind_var = tk.StringVar(value=self.state_.motion_kind)
         self.motion_kind_menu = self._labeled(
             frame, "Move", lambda p: make_combobox(p, self.motion_kind_var, list(MOTION_KINDS), 16))
@@ -543,33 +581,35 @@ class App(tk.Tk):
         card = Card(self._body, title)
         card.pack(fill="x", pady=(0, GAP))
         outer = card.body
-        outer.grid_columnconfigure(0, weight=1)
+        outer.grid_columnconfigure(0, weight=1, minsize=170)
+        for c in range(1, 5):
+            outer.grid_columnconfigure(c, minsize=96, uniform="val")
 
         header = ["Value"]
         if bounceable:
             header += ["From", "To", "Step"]
         for c, text in enumerate(header, start=1):
-            tk.Label(outer, text=text.upper(), bg=SURFACE, fg=TEXT_MUTED, font=_font(8, "bold"),
-                     anchor="w").grid(row=0, column=c, padx=4, pady=(0, 4), sticky="w")
+            tk.Label(outer, text=text.upper(), bg=SURFACE, fg=TEXT_MUTED, font=_font(9, "bold"),
+                     anchor="w").grid(row=0, column=c, padx=S1, pady=(0, S1), sticky="w")
 
         for r, entry in enumerate(fields, start=1):
             name, label, default = entry[0], entry[1], entry[2]
             has_slider = entry[3] if len(entry) > 3 else False
 
             tk.Label(outer, text=label, bg=SURFACE, fg=TEXT_SECONDARY, font=_font(10),
-                     anchor="w").grid(row=r, column=0, sticky="w", pady=4)
+                     anchor="w").grid(row=r, column=0, sticky="w", pady=S1)
 
             value_var = tk.StringVar(value=str(default))
             self._value_vars[name] = value_var
-            value_entry = make_entry(outer, value_var, 10)
-            value_entry.grid(row=r, column=1, padx=4, pady=3)
+            value_entry = make_entry(outer, value_var, 9)
+            value_entry.grid(row=r, column=1, padx=S1, pady=S1, sticky="ew")
             value_entry.bind("<FocusOut>", lambda e, n=name: self._on_value_commit(n))
             value_entry.bind("<Return>", lambda e, n=name: self._on_value_commit(n))
             self._value_entries[name] = value_entry
 
             if has_slider:
                 slider = FlatSlider(outer, lambda v, n=name: self._on_slider_move(n, v))
-                slider.grid(row=r, column=5, padx=(12, 0))
+                slider.grid(row=r, column=5, padx=(S3, 0))
 
             if bounceable:
                 from_var = tk.StringVar(value="0.0")
@@ -578,8 +618,8 @@ class App(tk.Tk):
                 self._range_vars[name] = (from_var, to_var, step_var)
                 entries = []
                 for c, var in enumerate((from_var, to_var, step_var), start=2):
-                    e = make_entry(outer, var, 8)
-                    e.grid(row=r, column=c, padx=4, pady=3)
+                    e = make_entry(outer, var, 9)
+                    e.grid(row=r, column=c, padx=S1, pady=S1, sticky="ew")
                     e.bind("<FocusOut>", lambda ev, n=name: self._on_range_commit(n))
                     e.bind("<Return>", lambda ev, n=name: self._on_range_commit(n))
                     entries.append(e)
@@ -590,7 +630,7 @@ class App(tk.Tk):
         self.sample_var = tk.StringVar(value="")
         tk.Frame(self._status_holder, bg=BORDER, height=1).pack(fill="x")
         bar = tk.Frame(self._status_holder, bg=BG)
-        bar.pack(fill="x", padx=24, pady=8)
+        bar.pack(fill="x", padx=S6, pady=S2)
         line = tk.Frame(bar, bg=BG)
         line.pack(fill="x")
         self._status_dot = tk.Label(line, text="●", bg=BG, fg=TEXT_MUTED, font=_font(9))
